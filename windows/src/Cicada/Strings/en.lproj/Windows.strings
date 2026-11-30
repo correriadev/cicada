@@ -379,3 +379,9 @@
 "正在获取提示…" = "Getting a hint…";
 "OpenAI 响应超时，请重试。" = "OpenAI timed out. Try again.";
 "无法获取提示。请检查 OpenAI key、额度和网络。" = "Couldn't get a hint. Check your OpenAI API key, credit and connection.";
+"连接手机" = "Connect phone";
+"停止手机屏幕" = "Stop phone display";
+"当前网络没有可用的局域网地址。" = "No local network address is available.";
+"在手机浏览器打开 %@，输入配对码 %@。" = "On your phone, open %@ and enter the pairing code %@.";
+"无法启动手机屏幕。" = "Couldn't start the phone display.";
+"仅在手机上显示回答" = "Show answers only on the phone";

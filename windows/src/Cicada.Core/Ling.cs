@@ -184,7 +184,8 @@ public sealed class LingClient
         var key = FirstPartyOpenAIKey() ?? throw new LingException(LingException.Kind.NoKey);
         await Acquire(GateFor(AIProvider.OpenAI.Base), Priority.Speak, AIProvider.OpenAI.Spacing, cancel,
             failIfPaused: true).ConfigureAwait(false);
-        return await OpenAIRealtime.GetHint(key, pcm, transcript, problem, cancel).ConfigureAwait(false);
+        var spoken = pcm.Length == 0 ? "" : await OpenAIRealtime.ExtractContext(key, pcm, transcript, problem, cancel).ConfigureAwait(false);
+        return await InterviewAssistant.Guide(http, key, spoken, transcript, problem, cancel).ConfigureAwait(false);
     }
 
     public bool HasKey => CurrentKey() is not null;

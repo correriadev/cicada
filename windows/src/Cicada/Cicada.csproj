@@ -35,6 +35,7 @@
          single-file compression shrinks it too. -->
     <EmbeddedResource Include="Assets/voiceprint.onnx" LogicalName="voiceprint.onnx" />
     <EmbeddedResource Include="Assets/sample.wav" LogicalName="sample.wav" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Cicada.Core/Cicada.Core.csproj" />
   </ItemGroup>
 </Project>
