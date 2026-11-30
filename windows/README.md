@@ -78,3 +78,11 @@ vm/vmctl.sh g shot C:\x.png    # Windows 里截图（屏幕共享看到的，不
 VM 里没有麦克风：`cicadactl fakemic <wav>` 让按住说话键时用这个文件代替麦克风（`talkkey <名字>` 换键，`talkkey choose` 等同点“更改”），`speak <wav>` 直接说一句。`record <秒> <wav>` 录下 CABLE Output（会议软件会听到的声音），拷回 Mac 用 `cicada-cli hear` 核对语言和内容。`spike/clips/me-zh.wav`、`me-en.wav` 是“我说的话”，`silence.wav` 用来测什么都不发。
 
 按住说话键时麦克风用通话类别打开（`EchoMic`），走这台电脑的回声消除：日志 `speak: mic with echo cancellation` 时电脑放着会议声音也照发，`speak: mic plain` 时（Windows 10、驱动没有回声消除）对方说话期间按的照旧不发。`talkmic CABLE Output` 让按住说话键读这个输入（VM 只有它），和 `fakemic` 一起用时仍发文件里的话，但真的走一遍这条采集；虚拟线没有回声消除，所以 VM 里只能看到 plain 这条路。真正的回声消除要真机加扬声器测。
+
+## OpenAI and interview help
+
+In **Settings › AI Service**, choose **OpenAI** and save an OpenAI Platform API key. This provider uses GPT-Audio 1.5 for listening and GPT-6 Luna for text. The panel can also use a saved OpenAI key while another provider is selected for the regular Cicada session. `OPENAI_API_KEY` is a fallback for development and local use.
+
+Open **Interview help** in the tray menu. Paste the problem or code, or start Cicada listening and enable **Use the current call** in the panel. Click **Get hint** or press **Ctrl+Alt+J**. If the shortcut is taken, use the button. The panel gives a short reasoning hint and edge case in Brazilian Portuguese and, where helpful, a clarification to say in English.
+
+The panel keeps up to 18 seconds of recent audio in memory while call context is enabled. Each request sends that clip, up to ten recent transcript lines, and any text you pasted to OpenAI Realtime. Closing the panel or ending the call cancels the pending request and clears its context. The response is displayed as text in the panel. Screen-capture exclusion depends on the capture method, so verify the shared view before relying on it.

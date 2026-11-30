@@ -369,3 +369,13 @@
 "已停止记录；插好麦克风后再开始听。" = "Stopped recording. Plug the microphone back in, then start listening.";
 "听不到电脑的声音了" = "Can't hear the PC's audio anymore";
 "已停止记录；稍后再开始听，或重启电脑后再试。" = "Stopped recording. Start listening again in a moment, or restart the PC and try again.";
+"面试助手" = "Interview help";
+"使用当前通话" = "Use the current call";
+"题目或代码（可选）" = "Problem or code (optional)";
+"获取提示" = "Get hint";
+"请求提示时，所选内容将发送给 OpenAI。" = "Requesting a hint sends the selected context to OpenAI.";
+"请在 AI 服务设置中保存 OpenAI key。" = "Save an OpenAI API key in AI Service settings.";
+"粘贴题目，或开启通话并等待对方说话。" = "Paste the problem, or enable call context and wait for speech.";
+"正在获取提示…" = "Getting a hint…";
+"OpenAI 响应超时，请重试。" = "OpenAI timed out. Try again.";
+"无法获取提示。请检查 OpenAI key、额度和网络。" = "Couldn't get a hint. Check your OpenAI API key, credit and connection.";

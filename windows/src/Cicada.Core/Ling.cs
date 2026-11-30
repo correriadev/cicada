@@ -167,9 +167,24 @@ public sealed class LingClient
     public string? CurrentKey()
     {
         var c = Config;
-        var k = key.Read();
+        var k = c.Provider.Id == "openai" ? FirstPartyOpenAIKey() : key.Read();
         if (k is null && c.Provider.Id == "custom" && c.Base is { } b && AIProvider.IsNearby(b)) return "";
         return k;
+    }
+
+    public string? FirstPartyOpenAIKey()
+    {
+        if (key.Read("openai") is { } saved) return saved;
+        return Environment.GetEnvironmentVariable("OPENAI_API_KEY")?.Trim() is { Length: > 0 } fromEnvironment
+            ? fromEnvironment : null;
+    }
+
+    public async Task<string> InterviewHint(short[] pcm, string transcript, string problem, CancellationToken cancel)
+    {
+        var key = FirstPartyOpenAIKey() ?? throw new LingException(LingException.Kind.NoKey);
+        await Acquire(GateFor(AIProvider.OpenAI.Base), Priority.Speak, AIProvider.OpenAI.Spacing, cancel,
+            failIfPaused: true).ConfigureAwait(false);
+        return await OpenAIRealtime.GetHint(key, pcm, transcript, problem, cancel).ConfigureAwait(false);
     }
 
     public bool HasKey => CurrentKey() is not null;
@@ -525,7 +540,10 @@ public sealed class LingClient
             ["stream"] = false,
         };
         c.Shape(body, maxTokens, templateKwargs: !noTemplateKwargs.ContainsKey(b));
-        if (json) body["response_format"] = new JsonObject { ["type"] = "json_object" };
+        var openAI = c.Provider.Id == "openai";
+        if (openAI && model.StartsWith("gpt-6", StringComparison.Ordinal)) body["reasoning_effort"] = "none";
+        if (openAI && audio is not null) body["modalities"] = new JsonArray(JsonValue.Create("text"));
+        else if (json) body["response_format"] = new JsonObject { ["type"] = "json_object" };
         var url = new Uri(new Uri(b), "chat/completions");
 
         var waits = RetryWaits(priority, audio is not null, patient);

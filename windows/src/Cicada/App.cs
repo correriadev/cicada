@@ -80,7 +80,9 @@ sealed class Controller
     public string? UpdateFailure { get; private set; }
     public bool UpdatePageOpened { get; private set; }
     Action? balloonClicked;
-    Hotkey? hotkey;
+    Hotkey? hotkey, interviewHotkey;
+    readonly InterviewAudio interviewAudio = new();
+    InterviewPanel? interviewPanel;
     TrayFlyout? flyout;
     Window? menuHost;
     NotesWindow? notesWindow;
@@ -107,7 +109,7 @@ sealed class Controller
         Notes = new NotesEngine(Ling, Store);
         Translator = new Translator(Ling) { GoogleOff = Settings.GoogleOff };
         Translator.Changed += Changed;
-        Listen = new ListenEngine(Ling, Translator, Store, Notes, Settings);
+        Listen = new ListenEngine(Ling, Translator, Store, Notes, Settings) { InterviewAudio = interviewAudio };
         Speak = new SpeakEngine(Ling, Translator, Store, Settings, () => Listen.Spoken,
             () => Listen.Listening && Listen.SessionId is { } id && Store.Get(id) is { } s ? (id, s.StartedAt) : null, WindowsVoice);
         Speak.Changed += () => Dispatch.BeginInvoke(() => { speakBar ??= new SpeakBar(this); speakBar.Refresh(); });
@@ -154,6 +156,7 @@ sealed class Controller
         Store.Audio = new MediaFoundationAudio();
         Store.FinishLeftovers();
         hotkey = new Hotkey(() => Dispatch.BeginInvoke(() => _ = ToggleListening()));
+        interviewHotkey = new Hotkey(() => Dispatch.BeginInvoke(() => _ = ShowInterviewPanel().RequestHint()), 0x4A, InterviewPanel.Shortcut);
         PushToTalk.Current = TalkKey.Named(Settings.TalkKey);
         talk = new PushToTalk(() => Settings.Speak);
         talk.Pressed += () => Dispatch.BeginInvoke(PressBegan);
@@ -338,12 +341,24 @@ sealed class Controller
         menu.Items.Add(Settings.View == "subtitles" ? Item(L("换成纪要"), () => SetView("notes")) : Item(L("换成字幕条"), () => SetView("subtitles")));
         menu.Items.Add(new Separator());
         if (Updates.Available is { } update) menu.Items.Add(Item(LF("有新版本 %@", update.Version), InstallUpdate, ink: Palette.AccentText));
+        menu.Items.Add(Item(L("面试助手"), () => ShowInterviewPanel(), interviewHotkey?.Registered == true ? InterviewPanel.Shortcut : null));
         menu.Items.Add(Item(L("会议记录"), () => ShowRecords()));
         menu.Items.Add(Item(L("设置"), ShowSettings));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(L("退出知了"), () => _ = Quit()));
         menu.Closed += (_, _) => menuHost.Hide();
         menu.IsOpen = true;
+    }
+
+    InterviewPanel ShowInterviewPanel()
+    {
+        if (interviewPanel is null)
+        {
+            interviewPanel = new InterviewPanel(this, interviewAudio);
+            interviewPanel.Closed += (_, _) => interviewPanel = null;
+        }
+        interviewPanel.Show();
+        return interviewPanel;
     }
 
     void NotifyFolderDenied()
@@ -582,6 +597,7 @@ sealed class Controller
     async Task Stopping(DateTimeOffset? endedAt, bool auto)
     {
         var id = Listen.SessionId;
+        interviewPanel?.EndSession();
         endWatch = null;
         Ending = null;
         ConfirmingEnd = false;
@@ -1247,6 +1263,8 @@ sealed class Controller
         else await stopping;
         Store.Flush();
         hotkey?.Dispose();
+        interviewHotkey?.Dispose();
+        interviewPanel?.Close();
         talk?.Dispose();
         tray.Visible = false;
         tray.Dispose();

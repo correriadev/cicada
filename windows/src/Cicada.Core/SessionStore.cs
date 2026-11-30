@@ -46,6 +46,16 @@ public sealed class SessionStore
         lock (gate) return sessions.GetValueOrDefault(id);
     }
 
+    public string RecentOriginals(string? id)
+    {
+        lock (gate)
+        {
+            if (id is null || !sessions.TryGetValue(id, out var session)) return "";
+            var text = string.Join("\n", session.Lines.TakeLast(10).Select(line => line.Src));
+            return text.Length > 4000 ? text[^4000..] : text;
+        }
+    }
+
     public Session Begin(DateTimeOffset? at = null)
     {
         var start = at ?? DateTimeOffset.Now;

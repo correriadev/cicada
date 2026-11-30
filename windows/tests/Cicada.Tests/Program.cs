@@ -1945,6 +1945,68 @@ static class Tests
 
     static HttpResponseMessage Status(int code, string body = "{}") => new((HttpStatusCode)code) { Content = new StringContent(body) };
 
+    public static void InterviewAudioKeepsOnlyTheLatestArmedSamples()
+    {
+        var audio = new InterviewAudio();
+        audio.Add([9]);
+        Equal(0, audio.Snapshot().Length, "off by default");
+        audio.SetEnabled(true);
+        var count = 18 * Segmenter.Rate;
+        var pcm = new short[count];
+        pcm[1] = 2;
+        pcm[2] = 3;
+        audio.Add(pcm);
+        audio.Add([4, 5]);
+        var result = audio.Snapshot();
+        Equal(count, result.Length, "bounded history");
+        Equal((short)3, result[0], "old samples evicted");
+        Equal((short)4, result[^2], "wrap preserves order");
+        Equal((short)5, result[^1], "newest sample last");
+        audio.SetEnabled(false);
+        audio.SetEnabled(true);
+        Equal(0, audio.Snapshot().Length, "rearming doesn't expose old audio");
+    }
+
+    public static void RealtimeHintSendsPcmAndUsesTextOutput()
+    {
+        var request = OpenAIRealtime.HintRequest([0, 300], "spoken question", "function signature");
+        var response = request["response"]!;
+        var content = response["input"]![0]!["content"]!.AsArray();
+        Equal("response.create", request["type"]!.GetValue<string>(), "event type");
+        Equal("none", response["conversation"]!.GetValue<string>(), "independent response");
+        Equal("text", response["output_modalities"]![0]!.GetValue<string>(), "panel output only");
+        Equal("input_audio", content[0]!["type"]!.GetValue<string>(), "audio input");
+        var bytes = Convert.FromBase64String(content[0]!["audio"]!.GetValue<string>());
+        Check(bytes.SequenceEqual(new byte[] { 0, 0, 200, 0, 44, 1 }), "PCM16 little-endian, 16 kHz to 24 kHz");
+        Check(content[1]!["text"]!.GetValue<string>().EndsWith("spoken question"), "transcript stays distinct");
+        Check(content[2]!["text"]!.GetValue<string>().EndsWith("function signature"), "written context stays distinct");
+
+        using var started = System.Text.Json.JsonDocument.Parse("""{"type":"session.created"}""");
+        Equal(null, OpenAIRealtime.HintResult(started.RootElement), "session event is ignored");
+        using var done = System.Text.Json.JsonDocument.Parse("""
+            {"type":"response.done","response":{"status":"completed","output":[
+                {"type":"message","content":[{"type":"output_text","text":"Check overflow."}]}]}}
+            """);
+        Equal("Check overflow.", OpenAIRealtime.HintResult(done.RootElement), "completed text returned");
+    }
+
+    public static async Task OpenAIProviderUsesTheSupportedChatAudioPayload()
+    {
+        var fake = new Service((_, _) => Reply("ok"));
+        var (ling, settings) = Using(fake, "openai");
+        var config = settings.AIConfig();
+        Equal("gpt-6-luna", config.TextModel, "text model");
+        Equal("gpt-audio-1.5", config.HearModel, "hearing model");
+        Check(!config.HasVoices, "use the system voice for Cicada's existing interpreting flow");
+        await ling.Chat("Reply in JSON.", "Transcribe.", Priority.Speak,
+            json: true, model: config.HearModel, audio: Wav.Bytes(new short[400]));
+        var body = JsonNode.Parse(fake.Sent.Single().body)!;
+        Equal("https://api.openai.com/v1/chat/completions", fake.Sent.Single().url, "first-party endpoint");
+        Equal("text", body["modalities"]![0]!.GetValue<string>(), "text-only response");
+        Check(body["max_completion_tokens"] is not null && body["response_format"] is null, "request uses supported parameters");
+        Equal("input_audio", body["messages"]![1]!["content"]![0]!["type"]!.GetValue<string>(), "WAV is part of the user message");
+    }
+
     public static void ServicesDefaultToTheirRecommendedModels()
     {
         var c = new AppSettings { AiProvider = "zenmux" }.AIConfig();
@@ -1955,7 +2017,7 @@ static class Tests
         var ling = new AppSettings().AIConfig();
         Equal(("Ming-3.0-audio-flash", "Ling-3.1-flash"), (ling.HearModel, ling.TextModel), "Ling");
         Equal("Ling-3.0-flash", new AppSettings { Model = "Ling-3.0-flash" }.AIConfig().TextModel, "Ling keeps its own key");
-        Equal("ling", AIProvider.Named("openai").Id, "OpenAI isn't offered: Ling");
+        Equal("openai", AIProvider.Named("openai").Id, "OpenAI is a first-party provider");
         Equal(0.6, AIProvider.Ling.Spacing, "Ling's gate");
         Equal(0.1, AIProvider.ZenMux.Spacing, "the aggregators'");
     }

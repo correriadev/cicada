@@ -82,6 +82,7 @@ public sealed class ListenEngine
     public const int RoomIDs = 1_000_000;
     public EchoFilter? Echo { get; set; }
     public LoudnessLog? Loudness { get; set; }
+    public InterviewAudio? InterviewAudio { get; set; }
     double offset;
     Channel<(Segment seg, Heard heard, double at, double queued)>? held;
     Task? holding;
@@ -210,6 +211,7 @@ public sealed class ListenEngine
 
     void Record(short[] pcm, long fed)
     {
+        InterviewAudio?.Add(pcm);
         if (RoomSide)
         {
             roomMix?.Room(pcm, (long)Math.Round(offset * Segmenter.Rate) + fed);

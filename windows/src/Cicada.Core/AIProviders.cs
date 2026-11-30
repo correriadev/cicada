@@ -30,7 +30,10 @@ public sealed record AIProvider(string Id, string Name, string? Base, string? Si
 
     public static readonly AIProvider Custom = new("custom", "其他（兼容 OpenAI）", null, null, [], [], [], []);
 
-    public static readonly AIProvider[] All = [Ling, OpenRouter, ZenMux, Custom];
+    public static readonly AIProvider OpenAI = new("openai", "OpenAI", "https://api.openai.com/v1/", "https://platform.openai.com/api-keys",
+        [new("gpt-6-luna")], [new("gpt-audio-1.5")], [], []);
+
+    public static readonly AIProvider[] All = [Ling, OpenRouter, ZenMux, OpenAI, Custom];
 
     public static AIProvider Named(string? id) => All.FirstOrDefault(p => p.Id == id) ?? Ling;
 
@@ -117,6 +120,11 @@ public sealed record AIConfig(AIProvider Provider, string? Base, string TextMode
 
     public void Shape(JsonObject body, int maxTokens, bool templateKwargs = true)
     {
+        if (Provider.Id == "openai")
+        {
+            body["max_completion_tokens"] = maxTokens;
+            return;
+        }
         body["max_tokens"] = maxTokens;
         body["temperature"] = 0.2;
         if (IsLing) body["thinking"] = new JsonObject { ["type"] = "disabled" };
@@ -168,6 +176,8 @@ public sealed record AIConfig(AIProvider Provider, string? Base, string TextMode
                 NotesBadAddress: notesAddress.Length > 0 && notesBase is null);
         }
         static string Or(string v, AIModel[] rec) => v.Length > 0 ? v : rec[0].Id;
-        return new(p, p.Base, Or(Pick(s.AiModels), p.TextModels), Or(Pick(s.AiHearModels), p.HearModels), Or(Pick(s.AiVoiceModels), p.VoiceModels), p.Base, HearBase: p.Base);
+        var recommendedVoice = p.HasVoices ? Or(Pick(s.AiVoiceModels), p.VoiceModels) : null;
+        return new(p, p.Base, Or(Pick(s.AiModels), p.TextModels), Or(Pick(s.AiHearModels), p.HearModels),
+            recommendedVoice, recommendedVoice is null ? null : p.Base, HearBase: p.Base);
     }
 }

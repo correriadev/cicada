@@ -8,18 +8,18 @@ sealed class Hotkey : IDisposable
 {
     public const string Label = "Ctrl+Alt+L";
     const int Id = 0xC1CA, WmHotkey = 0x0312;
-    const uint ModAlt = 0x1, ModControl = 0x2, ModNoRepeat = 0x4000, VkL = 0x4C;
+    const uint ModAlt = 0x1, ModControl = 0x2, ModNoRepeat = 0x4000;
     readonly HwndSource source;
     readonly Action pressed;
     public bool Registered { get; }
 
-    public Hotkey(Action pressed)
+    public Hotkey(Action pressed, uint key = 0x4C, string label = Label)
     {
         this.pressed = pressed;
         source = new HwndSource(new HwndSourceParameters("CicadaHotkey") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0 });
         source.AddHook(Hook);
-        Registered = RegisterHotKey(source.Handle, Id, ModControl | ModAlt | ModNoRepeat, VkL);
-        Log.Debug($"hotkey: {(Registered ? "registered" : "taken")} {Label}");
+        Registered = RegisterHotKey(source.Handle, Id, ModControl | ModAlt | ModNoRepeat, key);
+        Log.Debug($"hotkey: {(Registered ? "registered" : "taken")} {label}");
     }
 
     IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
